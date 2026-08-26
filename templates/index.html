@@ -1,0 +1,1437 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>My AI Study Assistant</title>
+
+    <style>
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        :root {
+            --sidebar: #202123;
+            --sidebar-hover: #2f3033;
+            --primary: #2563eb;
+            --primary-hover: #1d4ed8;
+            --background: #f7f7f8;
+            --white: #ffffff;
+            --border: #dddddd;
+            --text: #222222;
+            --muted: #777777;
+        }
+
+        html,
+        body {
+            width: 100%;
+            height: 100%;
+        }
+
+        body {
+            font-family: Arial, sans-serif;
+            background: var(--background);
+            color: var(--text);
+            overflow: hidden;
+        }
+
+        /* =========================
+           APP LAYOUT
+        ========================= */
+
+        .app {
+            width: 100%;
+            height: 100vh;
+            display: flex;
+            position: relative;
+        }
+
+        /* =========================
+           SIDEBAR
+        ========================= */
+
+        .sidebar {
+            width: 290px;
+            height: 100%;
+            background: var(--sidebar);
+            color: white;
+            display: flex;
+            flex-direction: column;
+            padding: 18px;
+            flex-shrink: 0;
+            z-index: 1000;
+        }
+
+        .logo {
+            font-size: 20px;
+            font-weight: bold;
+            margin-bottom: 18px;
+            white-space: nowrap;
+        }
+
+        .new-chat,
+        .upload-label {
+            width: 100%;
+            border-radius: 9px;
+            padding: 12px;
+            font-size: 14px;
+            cursor: pointer;
+        }
+
+        .new-chat {
+            background: transparent;
+            color: white;
+            border: 1px solid #555;
+            text-align: left;
+            margin-bottom: 10px;
+        }
+
+        .new-chat:hover {
+            background: var(--sidebar-hover);
+        }
+
+        .upload-label {
+            display: block;
+            background: var(--primary);
+            text-align: center;
+            margin-bottom: 20px;
+        }
+
+        .upload-label:hover {
+            background: var(--primary-hover);
+        }
+
+        #file-input {
+            display: none;
+        }
+
+        .files-title {
+            color: #aaa;
+            font-size: 12px;
+            text-transform: uppercase;
+            margin-bottom: 10px;
+        }
+
+        #file-list {
+            flex: 1;
+            overflow-y: auto;
+            padding-right: 3px;
+        }
+
+        .file-item {
+            background: #2b2c2f;
+            border-radius: 8px;
+            padding: 10px;
+            margin-bottom: 8px;
+        }
+
+        .file-name {
+            font-size: 13px;
+            word-break: break-word;
+            line-height: 1.4;
+        }
+
+        .file-status {
+            color: #aaa;
+            font-size: 11px;
+            margin-top: 4px;
+        }
+
+        .remove-file {
+            margin-top: 8px;
+            padding: 5px 9px;
+            border: none;
+            border-radius: 5px;
+            background: #444;
+            color: white;
+            cursor: pointer;
+            font-size: 11px;
+        }
+
+        .remove-file:hover {
+            background: #b91c1c;
+        }
+
+        .empty-files {
+            color: #888;
+            font-size: 13px;
+            padding: 8px 2px;
+        }
+
+        .sidebar-footer {
+            margin-top: 15px;
+            padding-top: 12px;
+            border-top: 1px solid #383838;
+            color: #888;
+            font-size: 11px;
+            line-height: 1.5;
+        }
+
+        /* =========================
+           OVERLAY FOR MOBILE
+        ========================= */
+
+        .overlay {
+            display: none;
+        }
+
+        /* =========================
+           MAIN CONTENT
+        ========================= */
+
+        .main {
+            flex: 1;
+            min-width: 0;
+            height: 100%;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .header {
+            min-height: 64px;
+            background: var(--white);
+            border-bottom: 1px solid var(--border);
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            padding: 12px 18px;
+        }
+
+        .menu-button {
+            display: none;
+            width: 40px;
+            height: 40px;
+            border: 1px solid #ddd;
+            background: white;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 20px;
+        }
+
+        .header-text {
+            min-width: 0;
+        }
+
+        .header h1 {
+            font-size: 19px;
+            line-height: 1.3;
+        }
+
+        .header p {
+            margin-top: 3px;
+            color: var(--muted);
+            font-size: 13px;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        /* =========================
+           CHAT
+        ========================= */
+
+        #chat-container {
+            flex: 1;
+            overflow-y: auto;
+            padding: 24px;
+            scroll-behavior: smooth;
+        }
+
+        .message {
+            max-width: 900px;
+            margin: 0 auto 20px;
+            display: flex;
+        }
+
+        .message.user {
+            justify-content: flex-end;
+        }
+
+        .message.bot {
+            justify-content: flex-start;
+        }
+
+        .message-content {
+            max-width: 82%;
+        }
+
+        .bubble {
+            padding: 13px 16px;
+            border-radius: 12px;
+            line-height: 1.55;
+            white-space: pre-wrap;
+            overflow-wrap: anywhere;
+            font-size: 15px;
+        }
+
+        .user .bubble {
+            background: var(--primary);
+            color: white;
+        }
+
+        .bot .bubble {
+            background: white;
+            border: 1px solid var(--border);
+        }
+
+        .source {
+            margin-top: 6px;
+            color: #666;
+            font-size: 11px;
+        }
+
+        .typing {
+            color: #777;
+            font-style: italic;
+        }
+
+        /* =========================
+           INPUT AREA
+        ========================= */
+
+        .input-area {
+            background: white;
+            border-top: 1px solid var(--border);
+            padding: 12px 16px 15px;
+        }
+
+        .input-box {
+            width: min(900px, 100%);
+            margin: 0 auto;
+            display: flex;
+            gap: 8px;
+        }
+
+        #message-input {
+            flex: 1;
+            min-width: 0;
+            border: 1px solid #ccc;
+            border-radius: 10px;
+            padding: 13px;
+            font-size: 15px;
+            outline: none;
+            background: white;
+        }
+
+        #message-input:focus {
+            border-color: var(--primary);
+        }
+
+        #send-button {
+            min-width: 70px;
+            border: none;
+            border-radius: 10px;
+            background: var(--primary);
+            color: white;
+            cursor: pointer;
+            font-size: 14px;
+            padding: 0 16px;
+        }
+
+        #send-button:hover {
+            background: var(--primary-hover);
+        }
+
+        #send-button:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+
+        .commands {
+            width: min(900px, 100%);
+            margin: 9px auto 0;
+            display: flex;
+            gap: 8px;
+            flex-wrap: wrap;
+        }
+
+        .command {
+            padding: 7px 12px;
+            background: #f1f1f1;
+            border: 1px solid #ccc;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 12px;
+        }
+
+        .command:hover {
+            background: #e7e7e7;
+        }
+
+        /* =========================
+           TABLET
+        ========================= */
+
+        @media (max-width: 900px) {
+
+            .sidebar {
+                width: 250px;
+            }
+
+            .message-content {
+                max-width: 88%;
+            }
+
+            #chat-container {
+                padding: 18px;
+            }
+        }
+
+        /* =========================
+           MOBILE
+        ========================= */
+
+        @media (max-width: 700px) {
+
+            body {
+                overflow: hidden;
+            }
+
+            .sidebar {
+                position: fixed;
+                left: 0;
+                top: 0;
+                bottom: 0;
+
+                width: min(300px, 85vw);
+
+                transform: translateX(-100%);
+                transition: transform 0.25s ease;
+
+                box-shadow: 4px 0 20px rgba(0, 0, 0, 0.25);
+            }
+
+            .sidebar.open {
+                transform: translateX(0);
+            }
+
+            .overlay {
+                position: fixed;
+                inset: 0;
+                background: rgba(0, 0, 0, 0.4);
+                z-index: 900;
+            }
+
+            .overlay.visible {
+                display: block;
+            }
+
+            .menu-button {
+                display: block;
+                flex-shrink: 0;
+            }
+
+            .header {
+                padding: 10px 12px;
+            }
+
+            .header h1 {
+                font-size: 17px;
+            }
+
+            .header p {
+                font-size: 12px;
+            }
+
+            #chat-container {
+                padding: 14px 10px;
+            }
+
+            .message {
+                margin-bottom: 15px;
+            }
+
+            .message-content {
+                max-width: 92%;
+            }
+
+            .bubble {
+                font-size: 14px;
+                padding: 11px 13px;
+            }
+
+            .input-area {
+                padding: 9px 9px 10px;
+            }
+
+            .input-box {
+                gap: 6px;
+            }
+
+            #message-input {
+                padding: 11px 12px;
+                font-size: 14px;
+            }
+
+            #send-button {
+                min-width: 58px;
+                padding: 0 10px;
+            }
+
+            .commands {
+                margin-top: 7px;
+            }
+
+            .command {
+                padding: 6px 10px;
+            }
+        }
+
+        /* =========================
+           SMALL PHONES
+        ========================= */
+
+        @media (max-width: 420px) {
+
+            .header p {
+                display: none;
+            }
+
+            .message-content {
+                max-width: 95%;
+            }
+
+            #message-input {
+                font-size: 13px;
+            }
+
+            #send-button {
+                min-width: 54px;
+                font-size: 13px;
+            }
+
+            .command {
+                font-size: 11px;
+            }
+        }
+
+    </style>
+</head>
+
+
+<body>
+
+<div class="app">
+
+    <!-- MOBILE OVERLAY -->
+    <div
+        id="overlay"
+        class="overlay"
+        onclick="closeSidebar()"
+    ></div>
+
+
+    <!-- SIDEBAR -->
+    <aside
+        id="sidebar"
+        class="sidebar"
+    >
+
+        <div class="logo">
+            📚 My AI Study Assistant
+        </div>
+
+
+        <button
+            class="new-chat"
+            onclick="newChat()"
+        >
+            + New Chat
+        </button>
+
+
+        <label
+            for="file-input"
+            class="upload-label"
+        >
+            + Upload Files
+        </label>
+
+
+        <input
+            id="file-input"
+            type="file"
+            multiple
+            onchange="uploadFiles()"
+        >
+
+
+        <div class="files-title">
+            Your Files
+        </div>
+
+
+        <div id="file-list">
+
+            <div class="empty-files">
+                No files uploaded.
+            </div>
+
+        </div>
+
+
+        <div class="sidebar-footer">
+
+            📄 Files are searched first.
+
+            <br><br>
+
+            🌐 Web search is used only when
+            your files don't contain enough
+            information.
+
+        </div>
+
+    </aside>
+
+
+    <!-- MAIN -->
+    <main class="main">
+
+
+        <!-- HEADER -->
+        <header class="header">
+
+            <button
+                id="menu-button"
+                class="menu-button"
+                onclick="toggleSidebar()"
+            >
+                ☰
+            </button>
+
+
+            <div class="header-text">
+
+                <h1>
+                    AI Study Assistant
+                </h1>
+
+                <p>
+                    Your files first • Web when needed
+                </p>
+
+            </div>
+
+        </header>
+
+
+        <!-- CHAT -->
+        <div id="chat-container">
+
+            <div class="message bot">
+
+                <div class="message-content">
+
+                    <div class="bubble">
+
+Hello! 👋
+
+Upload your study files using
+the Upload Files button.
+
+I will search your files first.
+
+If your files don't contain enough
+information, I can search the web.
+
+                    </div>
+
+
+                    <div class="source">
+                        Ready — no files uploaded yet.
+                    </div>
+
+                </div>
+
+            </div>
+
+        </div>
+
+
+        <!-- INPUT -->
+        <div class="input-area">
+
+
+            <div class="input-box">
+
+                <input
+                    id="message-input"
+                    type="text"
+                    placeholder="Ask anything..."
+                    autocomplete="off"
+                >
+
+
+                <button
+                    id="send-button"
+                    onclick="sendMessage()"
+                >
+                    Send
+                </button>
+
+            </div>
+
+
+            <div class="commands">
+
+                <button
+                    class="command"
+                    onclick="useCommand('/summary')"
+                >
+                    Summary
+                </button>
+
+
+                <button
+                    class="command"
+                    onclick="useCommand('/quiz')"
+                >
+                    Quiz
+                </button>
+
+            </div>
+
+        </div>
+
+    </main>
+
+</div>
+
+
+<script>
+
+    const input =
+        document.getElementById("message-input");
+
+    const sendButton =
+        document.getElementById("send-button");
+
+    const chatContainer =
+        document.getElementById("chat-container");
+
+    const fileInput =
+        document.getElementById("file-input");
+
+    const fileList =
+        document.getElementById("file-list");
+
+    const sidebar =
+        document.getElementById("sidebar");
+
+    const overlay =
+        document.getElementById("overlay");
+
+
+    /* =========================
+       MOBILE SIDEBAR
+    ========================= */
+
+    function toggleSidebar() {
+
+        sidebar.classList.toggle("open");
+
+        overlay.classList.toggle("visible");
+
+    }
+
+
+    function closeSidebar() {
+
+        sidebar.classList.remove("open");
+
+        overlay.classList.remove("visible");
+
+    }
+
+
+    /* Close sidebar after selecting a file/upload on mobile */
+    function closeSidebarOnMobile() {
+
+        if (window.innerWidth <= 700) {
+
+            closeSidebar();
+
+        }
+
+    }
+
+
+    /* =========================
+       ENTER KEY
+    ========================= */
+
+    input.addEventListener(
+        "keydown",
+        function(event) {
+
+            if (event.key === "Enter") {
+
+                event.preventDefault();
+
+                sendMessage();
+
+            }
+
+        }
+    );
+
+
+    /* =========================
+       ADD MESSAGE
+    ========================= */
+
+    function addMessage(
+        text,
+        sender,
+        source = ""
+    ) {
+
+        const message =
+            document.createElement("div");
+
+        message.className =
+            "message " + sender;
+
+
+        const content =
+            document.createElement("div");
+
+        content.className =
+            "message-content";
+
+
+        const bubble =
+            document.createElement("div");
+
+        bubble.className =
+            "bubble";
+
+        bubble.textContent =
+            text;
+
+
+        content.appendChild(
+            bubble
+        );
+
+
+        if (source) {
+
+            const sourceElement =
+                document.createElement("div");
+
+            sourceElement.className =
+                "source";
+
+
+            if (source === "files") {
+
+                sourceElement.textContent =
+                    "📄 Answered from your files";
+
+            }
+
+            else if (source === "web") {
+
+                sourceElement.textContent =
+                    "🌐 Answered using the web";
+
+            }
+
+            else {
+
+                sourceElement.textContent =
+                    source;
+
+            }
+
+
+            content.appendChild(
+                sourceElement
+            );
+
+        }
+
+
+        message.appendChild(
+            content
+        );
+
+
+        chatContainer.appendChild(
+            message
+        );
+
+
+        chatContainer.scrollTop =
+            chatContainer.scrollHeight;
+
+    }
+
+
+    /* =========================
+       TYPING
+    ========================= */
+
+    function showTyping() {
+
+        const message =
+            document.createElement("div");
+
+        message.className =
+            "message bot";
+
+        message.id =
+            "typing-message";
+
+
+        const content =
+            document.createElement("div");
+
+        content.className =
+            "message-content";
+
+
+        const bubble =
+            document.createElement("div");
+
+        bubble.className =
+            "bubble typing";
+
+        bubble.textContent =
+            "Thinking...";
+
+
+        content.appendChild(
+            bubble
+        );
+
+        message.appendChild(
+            content
+        );
+
+        chatContainer.appendChild(
+            message
+        );
+
+
+        chatContainer.scrollTop =
+            chatContainer.scrollHeight;
+
+    }
+
+
+    function removeTyping() {
+
+        const typing =
+            document.getElementById(
+                "typing-message"
+            );
+
+        if (typing) {
+
+            typing.remove();
+
+        }
+
+    }
+
+
+    /* =========================
+       SEND MESSAGE
+    ========================= */
+
+    async function sendMessage() {
+
+        const message =
+            input.value.trim();
+
+
+        if (!message) {
+
+            return;
+
+        }
+
+
+        addMessage(
+            message,
+            "user"
+        );
+
+
+        input.value = "";
+
+        sendButton.disabled = true;
+
+
+        showTyping();
+
+
+        try {
+
+            const response =
+                await fetch(
+                    "/chat",
+                    {
+                        method: "POST",
+
+                        headers: {
+                            "Content-Type":
+                                "application/json"
+                        },
+
+                        body: JSON.stringify({
+                            message:
+                                message
+                        })
+                    }
+                );
+
+
+            const data =
+                await response.json();
+
+
+            removeTyping();
+
+
+            if (data.error) {
+
+                addMessage(
+                    "Error: " +
+                    data.error,
+                    "bot"
+                );
+
+            }
+
+            else {
+
+                addMessage(
+                    data.answer,
+                    "bot",
+                    data.source
+                );
+
+            }
+
+        }
+
+        catch (error) {
+
+            removeTyping();
+
+            addMessage(
+                "Could not connect to the chatbot server.",
+                "bot"
+            );
+
+        }
+
+
+        sendButton.disabled = false;
+
+        input.focus();
+
+    }
+
+
+    /* =========================
+       COMMANDS
+    ========================= */
+
+    function useCommand(command) {
+
+        input.value =
+            command;
+
+        sendMessage();
+
+    }
+
+
+    /* =========================
+       NEW CHAT
+    ========================= */
+
+    async function newChat() {
+
+        try {
+
+            await fetch(
+                "/new-chat",
+                {
+                    method: "POST"
+                }
+            );
+
+        }
+
+        catch (error) {
+
+            console.log(error);
+
+        }
+
+
+        chatContainer.innerHTML = `
+
+            <div class="message bot">
+
+                <div class="message-content">
+
+                    <div class="bubble">
+
+New chat started.
+
+Your uploaded files are still available.
+
+What would you like to study?
+
+                    </div>
+
+                    <div class="source">
+                        Ready
+                    </div>
+
+                </div>
+
+            </div>
+
+        `;
+
+
+        closeSidebarOnMobile();
+
+        input.focus();
+
+    }
+
+
+    /* =========================
+       UPLOAD FILES
+    ========================= */
+
+    async function uploadFiles() {
+
+        const files =
+            fileInput.files;
+
+
+        if (
+            !files ||
+            files.length === 0
+        ) {
+
+            return;
+
+        }
+
+
+        for (
+            const file of files
+        ) {
+
+            addMessage(
+                "Uploading " +
+                file.name +
+                "...",
+                "bot"
+            );
+
+
+            const formData =
+                new FormData();
+
+
+            formData.append(
+                "file",
+                file
+            );
+
+
+            try {
+
+                const response =
+                    await fetch(
+                        "/upload",
+                        {
+                            method: "POST",
+                            body: formData
+                        }
+                    );
+
+
+                const data =
+                    await response.json();
+
+
+                if (data.error) {
+
+                    addMessage(
+                        "Upload error: " +
+                        data.error,
+                        "bot"
+                    );
+
+                }
+
+                else {
+
+                    addMessage(
+                        file.name +
+                        " uploaded successfully.",
+                        "bot",
+                        "File uploaded"
+                    );
+
+                }
+
+            }
+
+            catch (error) {
+
+                addMessage(
+                    "Could not upload " +
+                    file.name,
+                    "bot"
+                );
+
+            }
+
+        }
+
+
+        fileInput.value = "";
+
+        await loadFiles();
+
+        closeSidebarOnMobile();
+
+    }
+
+
+    /* =========================
+       LOAD FILES
+    ========================= */
+
+    async function loadFiles() {
+
+        try {
+
+            const response =
+                await fetch(
+                    "/files"
+                );
+
+
+            const data =
+                await response.json();
+
+
+            fileList.innerHTML = "";
+
+
+            if (
+                data.error ||
+                !data.files ||
+                data.files.length === 0
+            ) {
+
+                fileList.innerHTML = `
+
+                    <div class="empty-files">
+                        No files uploaded.
+                    </div>
+
+                `;
+
+                return;
+
+            }
+
+
+            data.files.forEach(
+                function(file) {
+
+                    const item =
+                        document.createElement(
+                            "div"
+                        );
+
+
+                    item.className =
+                        "file-item";
+
+
+                    const name =
+                        document.createElement(
+                            "div"
+                        );
+
+                    name.className =
+                        "file-name";
+
+                    name.textContent =
+                        "📄 " +
+                        file.filename;
+
+
+                    const status =
+                        document.createElement(
+                            "div"
+                        );
+
+                    status.className =
+                        "file-status";
+
+                    status.textContent =
+                        file.status;
+
+
+                    const remove =
+                        document.createElement(
+                            "button"
+                        );
+
+                    remove.className =
+                        "remove-file";
+
+                    remove.textContent =
+                        "Remove";
+
+
+                    remove.onclick =
+                        function() {
+
+                            deleteFile(
+                                file.id
+                            );
+
+                        };
+
+
+                    item.appendChild(
+                        name
+                    );
+
+                    item.appendChild(
+                        status
+                    );
+
+                    item.appendChild(
+                        remove
+                    );
+
+
+                    fileList.appendChild(
+                        item
+                    );
+
+                }
+            );
+
+        }
+
+        catch (error) {
+
+            fileList.innerHTML = `
+
+                <div class="empty-files">
+                    Unable to load files.
+                </div>
+
+            `;
+
+        }
+
+    }
+
+
+    /* =========================
+       DELETE FILE
+    ========================= */
+
+    async function deleteFile(
+        fileId
+    ) {
+
+        const confirmed =
+            confirm(
+                "Remove this file?"
+            );
+
+
+        if (!confirmed) {
+
+            return;
+
+        }
+
+
+        try {
+
+            const response =
+                await fetch(
+                    "/delete-file",
+                    {
+                        method: "POST",
+
+                        headers: {
+                            "Content-Type":
+                                "application/json"
+                        },
+
+                        body: JSON.stringify({
+                            file_id:
+                                fileId
+                        })
+                    }
+                );
+
+
+            const data =
+                await response.json();
+
+
+            if (data.error) {
+
+                alert(
+                    data.error
+                );
+
+                return;
+
+            }
+
+
+            loadFiles();
+
+        }
+
+        catch (error) {
+
+            alert(
+                "Could not remove the file."
+            );
+
+        }
+
+    }
+
+
+    /* =========================
+       INITIAL LOAD
+    ========================= */
+
+    loadFiles();
+
+</script>
+
+</body>
+</html>
