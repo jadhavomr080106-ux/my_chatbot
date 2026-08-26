@@ -38,10 +38,6 @@
             overflow: hidden;
         }
 
-        /* =========================
-           APP LAYOUT
-        ========================= */
-
         .app {
             width: 100%;
             height: 100vh;
@@ -72,16 +68,12 @@
             white-space: nowrap;
         }
 
-        .new-chat,
-        .upload-label {
+        .new-chat {
             width: 100%;
             border-radius: 9px;
             padding: 12px;
             font-size: 14px;
             cursor: pointer;
-        }
-
-        .new-chat {
             background: transparent;
             color: white;
             border: 1px solid #555;
@@ -94,10 +86,15 @@
         }
 
         .upload-label {
+            width: 100%;
+            border-radius: 9px;
+            padding: 12px;
+            font-size: 14px;
+            cursor: pointer;
             display: block;
             background: var(--primary);
             text-align: center;
-            margin-bottom: 20px;
+            margin-bottom: 18px;
         }
 
         .upload-label:hover {
@@ -107,6 +104,76 @@
         #file-input {
             display: none;
         }
+
+        /* =========================
+           CHAT HISTORY
+        ========================= */
+
+        .history-title {
+            color: #aaa;
+            font-size: 12px;
+            text-transform: uppercase;
+            margin-bottom: 8px;
+        }
+
+        #history-list {
+            max-height: 210px;
+            overflow-y: auto;
+            margin-bottom: 15px;
+        }
+
+        .history-item {
+            display: flex;
+            align-items: center;
+            width: 100%;
+            padding: 9px 10px;
+            margin-bottom: 5px;
+            border-radius: 7px;
+            cursor: pointer;
+            background: transparent;
+            color: #ddd;
+            border: none;
+            text-align: left;
+            font-size: 13px;
+        }
+
+        .history-item:hover {
+            background: var(--sidebar-hover);
+        }
+
+        .history-item.active {
+            background: #343541;
+        }
+
+        .history-text {
+            overflow: hidden;
+            white-space: nowrap;
+            text-overflow: ellipsis;
+            flex: 1;
+        }
+
+        .delete-history {
+            background: transparent;
+            border: none;
+            color: #999;
+            cursor: pointer;
+            padding: 3px 5px;
+            font-size: 13px;
+        }
+
+        .delete-history:hover {
+            color: white;
+        }
+
+        .empty-history {
+            color: #777;
+            font-size: 12px;
+            padding: 5px;
+        }
+
+        /* =========================
+           FILES
+        ========================= */
 
         .files-title {
             color: #aaa;
@@ -171,7 +238,7 @@
         }
 
         /* =========================
-           OVERLAY FOR MOBILE
+           MOBILE OVERLAY
         ========================= */
 
         .overlay {
@@ -179,7 +246,7 @@
         }
 
         /* =========================
-           MAIN CONTENT
+           MAIN
         ========================= */
 
         .main {
@@ -289,7 +356,7 @@
         }
 
         /* =========================
-           INPUT AREA
+           INPUT
         ========================= */
 
         .input-area {
@@ -395,12 +462,9 @@
                 left: 0;
                 top: 0;
                 bottom: 0;
-
                 width: min(300px, 85vw);
-
                 transform: translateX(-100%);
                 transition: transform 0.25s ease;
-
                 box-shadow: 4px 0 20px rgba(0, 0, 0, 0.25);
             }
 
@@ -480,10 +544,6 @@
             }
         }
 
-        /* =========================
-           SMALL PHONES
-        ========================= */
-
         @media (max-width: 420px) {
 
             .header p {
@@ -507,10 +567,8 @@
                 font-size: 11px;
             }
         }
-
     </style>
 </head>
-
 
 <body>
 
@@ -559,6 +617,24 @@
         >
 
 
+        <!-- CHAT HISTORY -->
+
+        <div class="history-title">
+            Chat History
+        </div>
+
+
+        <div id="history-list">
+
+            <div class="empty-history">
+                No previous chats.
+            </div>
+
+        </div>
+
+
+        <!-- FILES -->
+
         <div class="files-title">
             Your Files
         </div>
@@ -583,6 +659,11 @@
             your files don't contain enough
             information.
 
+            <br><br>
+
+            💬 Chat history is saved on this
+            device.
+
         </div>
 
     </aside>
@@ -593,6 +674,7 @@
 
 
         <!-- HEADER -->
+
         <header class="header">
 
             <button
@@ -620,6 +702,7 @@
 
 
         <!-- CHAT -->
+
         <div id="chat-container">
 
             <div class="message bot">
@@ -642,7 +725,7 @@ information, I can search the web.
 
 
                     <div class="source">
-                        Ready — no files uploaded yet.
+                        Ready
                     </div>
 
                 </div>
@@ -653,8 +736,8 @@ information, I can search the web.
 
 
         <!-- INPUT -->
-        <div class="input-area">
 
+        <div class="input-area">
 
             <div class="input-box">
 
@@ -704,6 +787,10 @@ information, I can search the web.
 
 <script>
 
+    /* =====================================================
+       ELEMENTS
+    ===================================================== */
+
     const input =
         document.getElementById("message-input");
 
@@ -725,66 +812,351 @@ information, I can search the web.
     const overlay =
         document.getElementById("overlay");
 
+    const historyList =
+        document.getElementById("history-list");
 
-    /* =========================
-       MOBILE SIDEBAR
-    ========================= */
 
-    function toggleSidebar() {
+    /* =====================================================
+       CHAT HISTORY STORAGE
+    ===================================================== */
 
-        sidebar.classList.toggle("open");
+    const HISTORY_KEY =
+        "my_ai_study_assistant_history";
 
-        overlay.classList.toggle("visible");
+
+    let currentChatId = null;
+
+
+    let chatHistory =
+        JSON.parse(
+            localStorage.getItem(HISTORY_KEY) || "[]"
+        );
+
+
+    /* =====================================================
+       START NEW CHAT OBJECT
+    ===================================================== */
+
+    function createChat() {
+
+        return {
+
+            id:
+                Date.now().toString(),
+
+            title:
+                "New Chat",
+
+            messages:
+                [],
+
+            createdAt:
+                new Date().toISOString()
+
+        };
 
     }
 
 
-    function closeSidebar() {
+    /* =====================================================
+       SAVE HISTORY
+    ===================================================== */
 
-        sidebar.classList.remove("open");
+    function saveHistory() {
 
-        overlay.classList.remove("visible");
+        localStorage.setItem(
+            HISTORY_KEY,
+            JSON.stringify(chatHistory)
+        );
 
     }
 
 
-    /* Close sidebar after selecting a file/upload on mobile */
-    function closeSidebarOnMobile() {
+    /* =====================================================
+       GET CURRENT CHAT
+    ===================================================== */
 
-        if (window.innerWidth <= 700) {
+    function getCurrentChat() {
 
-            closeSidebar();
+        return chatHistory.find(
+            chat =>
+                chat.id === currentChatId
+        );
+
+    }
+
+
+    /* =====================================================
+       INITIALIZE CHAT
+    ===================================================== */
+
+    function initializeChat() {
+
+        if (chatHistory.length === 0) {
+
+            const chat =
+                createChat();
+
+            chatHistory.unshift(chat);
+
+            currentChatId =
+                chat.id;
+
+            saveHistory();
 
         }
 
+        else {
+
+            currentChatId =
+                chatHistory[0].id;
+
+        }
+
+
+        renderHistory();
+
+        loadCurrentChat();
+
     }
 
 
-    /* =========================
-       ENTER KEY
-    ========================= */
+    /* =====================================================
+       RENDER CHAT HISTORY
+    ===================================================== */
 
-    input.addEventListener(
-        "keydown",
-        function(event) {
+    function renderHistory() {
 
-            if (event.key === "Enter") {
+        historyList.innerHTML = "";
 
-                event.preventDefault();
 
-                sendMessage();
+        if (chatHistory.length === 0) {
+
+            historyList.innerHTML = `
+
+                <div class="empty-history">
+                    No previous chats.
+                </div>
+
+            `;
+
+            return;
+
+        }
+
+
+        chatHistory.forEach(
+            function(chat) {
+
+                const item =
+                    document.createElement("div");
+
+
+                item.className =
+                    "history-item";
+
+
+                if (
+                    chat.id ===
+                    currentChatId
+                ) {
+
+                    item.classList.add(
+                        "active"
+                    );
+
+                }
+
+
+                const text =
+                    document.createElement("div");
+
+
+                text.className =
+                    "history-text";
+
+
+                text.textContent =
+                    "💬 " +
+                    (
+                        chat.title ||
+                        "New Chat"
+                    );
+
+
+                text.onclick =
+                    function() {
+
+                        loadChat(
+                            chat.id
+                        );
+
+                    };
+
+
+                const deleteButton =
+                    document.createElement(
+                        "button"
+                    );
+
+
+                deleteButton.className =
+                    "delete-history";
+
+
+                deleteButton.textContent =
+                    "✕";
+
+
+                deleteButton.title =
+                    "Delete chat";
+
+
+                deleteButton.onclick =
+                    function(event) {
+
+                        event.stopPropagation();
+
+                        deleteChat(
+                            chat.id
+                        );
+
+                    };
+
+
+                item.appendChild(
+                    text
+                );
+
+
+                item.appendChild(
+                    deleteButton
+                );
+
+
+                historyList.appendChild(
+                    item
+                );
 
             }
+        );
+
+    }
+
+
+    /* =====================================================
+       LOAD CHAT
+    ===================================================== */
+
+    function loadChat(chatId) {
+
+        const chat =
+            chatHistory.find(
+                item =>
+                    item.id === chatId
+            );
+
+
+        if (!chat) {
+
+            return;
 
         }
-    );
 
 
-    /* =========================
-       ADD MESSAGE
-    ========================= */
+        currentChatId =
+            chatId;
 
-    function addMessage(
+
+        saveHistory();
+
+        renderHistory();
+
+        renderMessages(
+            chat.messages
+        );
+
+
+        closeSidebarOnMobile();
+
+        input.focus();
+
+    }
+
+
+    /* =====================================================
+       RENDER MESSAGES
+    ===================================================== */
+
+    function renderMessages(
+        messages
+    ) {
+
+        chatContainer.innerHTML = "";
+
+
+        if (
+            !messages ||
+            messages.length === 0
+        ) {
+
+            showWelcome();
+
+            return;
+
+        }
+
+
+        messages.forEach(
+            function(message) {
+
+                addMessageToScreen(
+                    message.text,
+                    message.sender,
+                    message.source
+                );
+
+            }
+        );
+
+
+        scrollToBottom();
+
+    }
+
+
+    /* =====================================================
+       WELCOME MESSAGE
+    ===================================================== */
+
+    function showWelcome() {
+
+        addMessageToScreen(
+
+            `Hello! 👋
+
+Upload your study files using
+the Upload Files button.
+
+I will search your files first.
+
+If your files don't contain enough
+information, I can search the web.`,
+
+            "bot",
+
+            "Ready"
+
+        );
+
+    }
+
+
+    /* =====================================================
+       ADD MESSAGE TO SCREEN
+    ===================================================== */
+
+    function addMessageToScreen(
         text,
         sender,
         source = ""
@@ -793,12 +1165,15 @@ information, I can search the web.
         const message =
             document.createElement("div");
 
+
         message.className =
-            "message " + sender;
+            "message " +
+            sender;
 
 
         const content =
             document.createElement("div");
+
 
         content.className =
             "message-content";
@@ -807,8 +1182,10 @@ information, I can search the web.
         const bubble =
             document.createElement("div");
 
+
         bubble.className =
             "bubble";
+
 
         bubble.textContent =
             text;
@@ -824,18 +1201,23 @@ information, I can search the web.
             const sourceElement =
                 document.createElement("div");
 
+
             sourceElement.className =
                 "source";
 
 
-            if (source === "files") {
+            if (
+                source === "files"
+            ) {
 
                 sourceElement.textContent =
                     "📄 Answered from your files";
 
             }
 
-            else if (source === "web") {
+            else if (
+                source === "web"
+            ) {
 
                 sourceElement.textContent =
                     "🌐 Answered using the web";
@@ -867,23 +1249,128 @@ information, I can search the web.
         );
 
 
+        scrollToBottom();
+
+    }
+
+
+    /* =====================================================
+       ADD MESSAGE TO HISTORY
+    ===================================================== */
+
+    function saveMessage(
+        text,
+        sender,
+        source = ""
+    ) {
+
+        const chat =
+            getCurrentChat();
+
+
+        if (!chat) {
+
+            return;
+
+        }
+
+
+        chat.messages.push({
+
+            text:
+                text,
+
+            sender:
+                sender,
+
+            source:
+                source,
+
+            time:
+                new Date().toISOString()
+
+        });
+
+
+        /*
+         * Automatically use the first user
+         * question as the chat title.
+         */
+
+        if (
+            sender === "user" &&
+            (
+                chat.title ===
+                "New Chat"
+            )
+        ) {
+
+            chat.title =
+                text.length > 32
+                    ? text.substring(0, 32) + "..."
+                    : text;
+
+        }
+
+
+        saveHistory();
+
+        renderHistory();
+
+    }
+
+
+    /* =====================================================
+       ADD MESSAGE
+    ===================================================== */
+
+    function addMessage(
+        text,
+        sender,
+        source = ""
+    ) {
+
+        addMessageToScreen(
+            text,
+            sender,
+            source
+        );
+
+
+        saveMessage(
+            text,
+            sender,
+            source
+        );
+
+    }
+
+
+    /* =====================================================
+       SCROLL
+    ===================================================== */
+
+    function scrollToBottom() {
+
         chatContainer.scrollTop =
             chatContainer.scrollHeight;
 
     }
 
 
-    /* =========================
+    /* =====================================================
        TYPING
-    ========================= */
+    ===================================================== */
 
     function showTyping() {
 
         const message =
             document.createElement("div");
 
+
         message.className =
             "message bot";
+
 
         message.id =
             "typing-message";
@@ -892,6 +1379,7 @@ information, I can search the web.
         const content =
             document.createElement("div");
 
+
         content.className =
             "message-content";
 
@@ -899,8 +1387,10 @@ information, I can search the web.
         const bubble =
             document.createElement("div");
 
+
         bubble.className =
             "bubble typing";
+
 
         bubble.textContent =
             "Thinking...";
@@ -910,17 +1400,18 @@ information, I can search the web.
             bubble
         );
 
+
         message.appendChild(
             content
         );
+
 
         chatContainer.appendChild(
             message
         );
 
 
-        chatContainer.scrollTop =
-            chatContainer.scrollHeight;
+        scrollToBottom();
 
     }
 
@@ -932,6 +1423,7 @@ information, I can search the web.
                 "typing-message"
             );
 
+
         if (typing) {
 
             typing.remove();
@@ -941,9 +1433,9 @@ information, I can search the web.
     }
 
 
-    /* =========================
+    /* =====================================================
        SEND MESSAGE
-    ========================= */
+    ===================================================== */
 
     async function sendMessage() {
 
@@ -978,17 +1470,25 @@ information, I can search the web.
                 await fetch(
                     "/chat",
                     {
-                        method: "POST",
+
+                        method:
+                            "POST",
 
                         headers: {
+
                             "Content-Type":
                                 "application/json"
+
                         },
 
-                        body: JSON.stringify({
-                            message:
-                                message
-                        })
+                        body:
+                            JSON.stringify({
+
+                                message:
+                                    message
+
+                            })
+
                     }
                 );
 
@@ -1003,9 +1503,12 @@ information, I can search the web.
             if (data.error) {
 
                 addMessage(
+
                     "Error: " +
                     data.error,
+
                     "bot"
+
                 );
 
             }
@@ -1013,9 +1516,13 @@ information, I can search the web.
             else {
 
                 addMessage(
+
                     data.answer,
+
                     "bot",
+
                     data.source
+
                 );
 
             }
@@ -1026,9 +1533,13 @@ information, I can search the web.
 
             removeTyping();
 
+
             addMessage(
+
                 "Could not connect to the chatbot server.",
+
                 "bot"
+
             );
 
         }
@@ -1041,11 +1552,36 @@ information, I can search the web.
     }
 
 
-    /* =========================
-       COMMANDS
-    ========================= */
+    /* =====================================================
+       ENTER KEY
+    ===================================================== */
 
-    function useCommand(command) {
+    input.addEventListener(
+        "keydown",
+        function(event) {
+
+            if (
+                event.key ===
+                "Enter"
+            ) {
+
+                event.preventDefault();
+
+                sendMessage();
+
+            }
+
+        }
+    );
+
+
+    /* =====================================================
+       COMMANDS
+    ===================================================== */
+
+    function useCommand(
+        command
+    ) {
 
         input.value =
             command;
@@ -1055,18 +1591,80 @@ information, I can search the web.
     }
 
 
-    /* =========================
+    /* =====================================================
        NEW CHAT
-    ========================= */
+    ===================================================== */
 
     async function newChat() {
+
+        /*
+         * Save current chat first.
+         */
+
+        saveHistory();
+
+
+        /*
+         * Create a completely new
+         * local conversation.
+         */
+
+        const chat =
+            createChat();
+
+
+        chatHistory.unshift(
+            chat
+        );
+
+
+        currentChatId =
+            chat.id;
+
+
+        /*
+         * Keep the history manageable.
+         */
+
+        if (
+            chatHistory.length >
+            50
+        ) {
+
+            chatHistory =
+                chatHistory.slice(
+                    0,
+                    50
+                );
+
+        }
+
+
+        saveHistory();
+
+        renderHistory();
+
+        renderMessages(
+            []
+        );
+
+
+        closeSidebarOnMobile();
+
+        input.focus();
+
+
+        /*
+         * Also notify Flask.
+         */
 
         try {
 
             await fetch(
                 "/new-chat",
                 {
-                    method: "POST"
+                    method:
+                        "POST"
                 }
             );
 
@@ -1078,44 +1676,157 @@ information, I can search the web.
 
         }
 
-
-        chatContainer.innerHTML = `
-
-            <div class="message bot">
-
-                <div class="message-content">
-
-                    <div class="bubble">
-
-New chat started.
-
-Your uploaded files are still available.
-
-What would you like to study?
-
-                    </div>
-
-                    <div class="source">
-                        Ready
-                    </div>
-
-                </div>
-
-            </div>
-
-        `;
+    }
 
 
-        closeSidebarOnMobile();
+    /* =====================================================
+       DELETE CHAT
+    ===================================================== */
 
-        input.focus();
+    function deleteChat(
+        chatId
+    ) {
+
+        const confirmed =
+            confirm(
+                "Delete this chat?"
+            );
+
+
+        if (!confirmed) {
+
+            return;
+
+        }
+
+
+        chatHistory =
+            chatHistory.filter(
+                chat =>
+                    chat.id !== chatId
+            );
+
+
+        /*
+         * If the deleted chat was
+         * the current chat, create
+         * another one.
+         */
+
+        if (
+            currentChatId ===
+            chatId
+        ) {
+
+            if (
+                chatHistory.length >
+                0
+            ) {
+
+                currentChatId =
+                    chatHistory[0].id;
+
+            }
+
+            else {
+
+                const chat =
+                    createChat();
+
+                chatHistory.unshift(
+                    chat
+                );
+
+                currentChatId =
+                    chat.id;
+
+            }
+
+        }
+
+
+        saveHistory();
+
+        renderHistory();
+
+        loadCurrentChat();
 
     }
 
 
-    /* =========================
+    /* =====================================================
+       LOAD CURRENT CHAT
+    ===================================================== */
+
+    function loadCurrentChat() {
+
+        const chat =
+            getCurrentChat();
+
+
+        if (!chat) {
+
+            showWelcome();
+
+            return;
+
+        }
+
+
+        renderMessages(
+            chat.messages
+        );
+
+    }
+
+
+    /* =====================================================
+       MOBILE SIDEBAR
+    ===================================================== */
+
+    function toggleSidebar() {
+
+        sidebar.classList.toggle(
+            "open"
+        );
+
+        overlay.classList.toggle(
+            "visible"
+        );
+
+    }
+
+
+    function closeSidebar() {
+
+        sidebar.classList.remove(
+            "open"
+        );
+
+        overlay.classList.remove(
+            "visible"
+        );
+
+    }
+
+
+    function closeSidebarOnMobile() {
+
+        if (
+            window.innerWidth <=
+            700
+        ) {
+
+            closeSidebar();
+
+        }
+
+    }
+
+
+    /* =====================================================
        UPLOAD FILES
-    ========================= */
+    ===================================================== */
 
     async function uploadFiles() {
 
@@ -1138,10 +1849,13 @@ What would you like to study?
         ) {
 
             addMessage(
+
                 "Uploading " +
                 file.name +
                 "...",
+
                 "bot"
+
             );
 
 
@@ -1161,8 +1875,13 @@ What would you like to study?
                     await fetch(
                         "/upload",
                         {
-                            method: "POST",
-                            body: formData
+
+                            method:
+                                "POST",
+
+                            body:
+                                formData
+
                         }
                     );
 
@@ -1174,9 +1893,12 @@ What would you like to study?
                 if (data.error) {
 
                     addMessage(
+
                         "Upload error: " +
                         data.error,
+
                         "bot"
+
                     );
 
                 }
@@ -1184,10 +1906,14 @@ What would you like to study?
                 else {
 
                     addMessage(
+
                         file.name +
                         " uploaded successfully.",
+
                         "bot",
+
                         "File uploaded"
+
                     );
 
                 }
@@ -1197,9 +1923,12 @@ What would you like to study?
             catch (error) {
 
                 addMessage(
+
                     "Could not upload " +
                     file.name,
+
                     "bot"
+
                 );
 
             }
@@ -1216,9 +1945,9 @@ What would you like to study?
     }
 
 
-    /* =========================
+    /* =====================================================
        LOAD FILES
-    ========================= */
+    ===================================================== */
 
     async function loadFiles() {
 
@@ -1274,8 +2003,10 @@ What would you like to study?
                             "div"
                         );
 
+
                     name.className =
                         "file-name";
+
 
                     name.textContent =
                         "📄 " +
@@ -1287,8 +2018,10 @@ What would you like to study?
                             "div"
                         );
 
+
                     status.className =
                         "file-status";
+
 
                     status.textContent =
                         file.status;
@@ -1299,8 +2032,10 @@ What would you like to study?
                             "button"
                         );
 
+
                     remove.className =
                         "remove-file";
+
 
                     remove.textContent =
                         "Remove";
@@ -1320,9 +2055,11 @@ What would you like to study?
                         name
                     );
 
+
                     item.appendChild(
                         status
                     );
+
 
                     item.appendChild(
                         remove
@@ -1353,9 +2090,9 @@ What would you like to study?
     }
 
 
-    /* =========================
+    /* =====================================================
        DELETE FILE
-    ========================= */
+    ===================================================== */
 
     async function deleteFile(
         fileId
@@ -1380,17 +2117,25 @@ What would you like to study?
                 await fetch(
                     "/delete-file",
                     {
-                        method: "POST",
+
+                        method:
+                            "POST",
 
                         headers: {
+
                             "Content-Type":
                                 "application/json"
+
                         },
 
-                        body: JSON.stringify({
-                            file_id:
-                                fileId
-                        })
+                        body:
+                            JSON.stringify({
+
+                                file_id:
+                                    fileId
+
+                            })
+
                     }
                 );
 
@@ -1425,9 +2170,11 @@ What would you like to study?
     }
 
 
-    /* =========================
-       INITIAL LOAD
-    ========================= */
+    /* =====================================================
+       START
+    ===================================================== */
+
+    initializeChat();
 
     loadFiles();
 
